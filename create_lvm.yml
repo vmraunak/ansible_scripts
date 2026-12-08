@@ -1,0 +1,44 @@
+---
+- name: LVM Creation for 100% Volume
+  hosts: all
+  become: true
+  tasks:
+    - name: Install required RHEL storage packages
+      ansible.builtin.dnf:
+        name:
+          - parted
+          - xfsprogs
+          - lvm2
+        state: present
+        # use_backend: dnf4 # Add if Ansible cannot auto-detect dnf4 vs dnf5
+
+    - name: Task for creating volume group
+      community.general.lvg:
+        vg: LinuxVG
+        pvs: /dev/sdb
+        pesize: 16
+
+    - name: Task for creating Logical Volume
+      community.general.lvol:
+        vg: LinuxVG
+        lv: LinuxLV
+        size: "100%FREE"
+        force: true
+
+    - name: Create directory if doesn't exist
+      ansible.builtin.file:
+        path: /data
+        state: directory
+        mode: '0755'
+
+    - name: Format the XFS File System
+      community.general.filesystem:
+        fstype: xfs
+        dev: /dev/LinuxVG/LinuxLV
+
+    - name: mount the lv on /data
+      ansible.posix.mount:
+        path: /data
+        src: /dev/LinuxVG/LinuxLV
+        fstype: xfs
+        state: mounted
