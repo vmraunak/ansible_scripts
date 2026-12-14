@@ -2,7 +2,27 @@
 - name: LVM Creation for 100% Volume
   hosts: all
   become: true
+  
+  vars: 
+    physical_volume: "{{ pvs }}"
+    volume_group: "{{ vg }}"
+    logical_volume: "{{ lv }}"
+    directory_name: "{{ dir }}"
+
   tasks:
+    - name: Ensure required Zabbix variables are provided and non-empty
+      ansible.builtin.assert: 
+        that:
+          - physical_volume is defined 
+          - physical_volume | trim | length > 0 
+          - volume_group is defined 
+          - volume_group | trim | length > 0
+          - logical_volume is defined 
+          - logical_volume | trim | length > 0 
+          - directory_name is defined 
+          - directory_name | trim | length > 0
+        fail_msg: Missing required arguments!
+
     - name: Install required RHEL storage packages
       ansible.builtin.dnf:
         name:
@@ -15,30 +35,30 @@
     - name: Task for creating volume group
       community.general.lvg:
         vg: LinuxVG
-        pvs: /dev/sdb
+        pvs: "/dev/{{ physical_volume }}"
         pesize: 16
 
     - name: Task for creating Logical Volume
       community.general.lvol:
-        vg: LinuxVG
-        lv: LinuxLV
+        vg: "{{ volume_group }}"
+        lv: "{{ logical_volume }}"
         size: "100%FREE"
         force: true
 
     - name: Create directory if doesn't exist
       ansible.builtin.file:
-        path: /data
+        path: "{{ directory_name }}"
         state: directory
         mode: '0755'
 
     - name: Format the XFS File System
       community.general.filesystem:
         fstype: xfs
-        dev: /dev/LinuxVG/LinuxLV
+        dev: "/dev/{{ volume_group }}/{{ logical_volume }}"
 
     - name: mount the lv on /data
       ansible.posix.mount:
         path: /data
-        src: /dev/LinuxVG/LinuxLV
+        src: "/dev/{{ volume_group }}/{{ logical_volume }}"
         fstype: xfs
         state: mounted
