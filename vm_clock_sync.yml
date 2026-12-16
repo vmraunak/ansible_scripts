@@ -1,0 +1,13 @@
+---
+- name: Enable default NTP
+  hosts: all
+  become: true
+  tasks:
+    - name: Ensure chrony is installed
+      ansible.builtin.package:
+        name: chrony
+        state: present
+
+    - name: Enable system NTP synchronization
+      ansible.builtin.command: timedatectl set-ntp true
+      changed_when: false
